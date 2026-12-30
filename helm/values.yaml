@@ -3,7 +3,7 @@ replicaCount: 2
 image:
   repository: mahaltyhasan/habit-tracker
   pullPolicy: Always
-  tag: "4"
+  tag: "5"
 
 imagePullSecrets: []
 
