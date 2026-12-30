@@ -15,9 +15,28 @@ pipeline {
     }
 
     stages {
+
+        stage('Checkout') {
+            steps {
+                checkout scm
+            }
+        }
+
         stage('Build and Test') {
             steps {
                 sh 'mvn -B clean verify'
+            }
+        }
+
+        stage('SonarQube Analysis') {
+            steps {
+                withSonarQubeEnv('SonarQube') {
+                    sh '''
+                        mvn -B sonar:sonar \
+                            -Dsonar.projectKey=habit-tracker \
+                            -Dsonar.projectName="Habit Tracker"
+                    '''
+                }
             }
         }
 
