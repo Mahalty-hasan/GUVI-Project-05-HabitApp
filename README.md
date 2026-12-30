@@ -1,106 +1,272 @@
-# Habit Tracker
+# GUVI Project 05 – Java Habit Tracker CI/CD & GitOps
 
-A self-contained Spring Boot REST API + dashboard for tracking daily/weekly habits and streaks.
-**No external database** — all data is held in memory (`ConcurrentHashMap`) for the life of the process.
+A Java Spring Boot Habit Tracker application demonstrating an end-to-end DevOps CI/CD and GitOps workflow using Jenkins, Maven, SonarQube, Docker, Docker Hub, Helm, Kubernetes and Argo CD.
 
-## Tech stack
-- Java 21 (or higher — LTS)
-- Spring Boot 3.3.4 (`spring-boot-starter-web`, `spring-boot-starter-validation`)
-- Maven (packaged as an executable jar)
-- Vanilla HTML/CSS/JS dashboard (served as a static resource, no frontend build step)
+## Project Overview
 
-## Requirements
-- **JDK 21+** installed and set as `JAVA_HOME` (verify with `java -version`)
-- Maven 3.6+ (verify with `mvn -version`)
+This project automates the process of building, testing, analysing, containerising and deploying a Java application.
 
-## Build
+The CI pipeline is managed by Jenkins, while application deployment is managed through GitOps using Argo CD.
 
-```bash
-mvn clean package
+### Architecture
+
+```text
+Developer
+   |
+   v
+GitHub Repository
+   |
+   v
+Jenkins CI Pipeline
+   |
+   +----> Maven Build & Tests
+   |
+   +----> SonarQube Analysis
+   |          |
+   |          v
+   |      Quality Gate
+   |
+   +----> Docker Build
+   |
+   +----> Push Image to Docker Hub
+   |
+   +----> Update Helm Image Tag in GitHub
+                  |
+                  v
+             Argo CD
+                  |
+                  v
+             Kubernetes
+                  |
+                  v
+          Habit Tracker App
 ```
 
-This produces `target/habit-tracker.jar`.
+## Technologies Used
 
-## Run
+| Technology | Purpose |
+|---|---|
+| Java 21 | Application development |
+| Spring Boot 3.3.4 | REST API and application framework |
+| Maven | Build and dependency management |
+| Jenkins | CI pipeline automation |
+| SonarQube | Code quality and security analysis |
+| JaCoCo | Test coverage reporting |
+| Docker | Application containerisation |
+| Docker Hub | Container image registry |
+| Kubernetes | Container orchestration |
+| Minikube | Local Kubernetes cluster |
+| Helm | Kubernetes package management |
+| Argo CD | GitOps continuous delivery |
+| GitHub | Source code and deployment configuration |
 
-```bash
-java -jar target/habit-tracker.jar
+## Application Features
+
+The Habit Tracker application provides:
+
+- Create, update and delete habits.
+- Activate and deactivate habits.
+- Track daily and weekly habits.
+- Mark habits as completed.
+- Calculate current and longest streaks.
+- View habit statistics.
+- REST API and browser-based dashboard.
+
+**Storage note:** The application uses an in-memory `ConcurrentHashMap`. Data is cleared when the application restarts. It does not currently use an external database.
+
+## Repository Structure
+
+```text
+GUVI-Project-05-HabitApp/
+├── src/
+│   ├── main/
+│   └── test/
+├── helm/
+│   ├── Chart.yaml
+│   ├── values.yaml
+│   └── templates/
+├── evidence/
+├── Dockerfile
+├── Jenkinsfile
+├── pom.xml
+├── sonar-project.properties
+└── README.md
 ```
 
-Then open **http://localhost:8080** in your browser for the dashboard, or call the API directly.
+## CI/CD Implementation
 
-## REST API
+### 1. Source Code Management
 
-| Method | Endpoint                        | Description                          |
-|--------|----------------------------------|---------------------------------------|
-| GET    | `/api/habits`                    | List all habits                      |
-| GET    | `/api/habits/{id}`               | Get a single habit                   |
-| POST   | `/api/habits`                    | Create a habit                       |
-| PUT    | `/api/habits/{id}`               | Update a habit's name/description    |
-| DELETE | `/api/habits/{id}`               | Delete a habit                       |
-| PATCH  | `/api/habits/{id}/active`        | Activate/deactivate a habit          |
-| POST   | `/api/habits/{id}/complete`      | Mark habit complete for today (or `?date=YYYY-MM-DD`) |
-| DELETE | `/api/habits/{id}/complete`      | Unmark completion for a date         |
-| GET    | `/api/habits/{id}/stats`         | Streaks + last-7-day completion rate |
+The application source code and deployment configuration are maintained in GitHub.
 
-### Example: create a habit
+Repository: https://github.com/Mahalty-hasan/GUVI-Project-05-HabitApp
+
+### 2. Jenkins CI Pipeline
+
+Jenkins retrieves the source code from GitHub and executes the pipeline defined in `Jenkinsfile`.
+
+Pipeline stages:
+
+1. Checkout source code.
+2. Build application and run tests using Maven.
+3. Perform SonarQube code analysis.
+4. Wait for the SonarQube Quality Gate.
+5. Build and push Docker images.
+6. Update the Helm image tag in GitHub.
+
+### 3. SonarQube Code Analysis
+
+SonarQube analyses the Java source code for code quality and potential issues.
+
+- Project name: Habit Tracker
+- Project key: `habit-tracker`
+- Build integration: Jenkins
+- Quality Gate: Passed
+
+### 4. Docker Containerisation
+
+The application is packaged into a Docker image using the project Dockerfile.
+
+Docker Hub repository:
+
+https://hub.docker.com/r/mahaltyhasan/habit-tracker
+
+Images are published using Jenkins build numbers and the `latest` tag.
+
+Example:
 
 ```bash
-curl -X POST http://localhost:8080/api/habits \
-  -H "Content-Type: application/json" \
-  -d '{"name":"Drink water","description":"8 glasses a day","frequency":"DAILY"}'
+docker pull mahaltyhasan/habit-tracker:5
 ```
 
-### Example: mark it done today
+The container runs as a non-root user.
+
+### 5. Kubernetes Deployment Using Helm
+
+The application is deployed to a local Minikube Kubernetes cluster using the Helm chart in the `helm/` directory.
+
+The chart configures:
+
+- Two application replicas.
+- Kubernetes Deployment.
+- ClusterIP Service.
+- Container resource requests and limits.
+- Liveness and readiness probes.
+- Non-root container security settings.
+
+Useful commands:
 
 ```bash
-curl -X POST http://localhost:8080/api/habits/1/complete
+minikube start --profile project05 --driver=docker --subnet=192.168.58.0/24
+
+kubectl create namespace habit-tracker
+
+helm upgrade --install habit-tracker ./helm \
+  --namespace habit-tracker
 ```
 
-## SonarQube code scan
+Check deployment:
 
-### Requirements
-- A running SonarQube server (Community Edition is fine) — locally via Docker is easiest, or use SonarCloud
-- Java 21+ (same JDK used to build the project)
-- Maven 3.6+
-- A Sonar authentication token (generate from the SonarQube UI: **My Account → Security → Generate Token**)
-- Network access from your machine to the SonarQube server (default port `9000`)
-
-### 1. Start a local SonarQube server (skip if you already have one, or are using SonarCloud)
 ```bash
-docker run -d --name sonarqube -p 9000:9000 sonarqube:community
+kubectl get pods -n habit-tracker
+kubectl get svc -n habit-tracker
+kubectl get deployments -n habit-tracker
 ```
-Wait ~1 minute, then open http://localhost:9000 (default login `admin` / `admin`, it'll prompt you to change the password). Generate a token as noted above.
 
-### 2. Run the scan via Maven (recommended — no separate scanner install needed)
+### 6. Argo CD GitOps Continuous Delivery
+
+Argo CD monitors the GitHub repository and uses the Helm chart in the `helm/` directory as the desired deployment configuration.
+
+The application is configured with:
+
+- Automatic synchronization.
+- Self-healing enabled.
+- Prune resources enabled.
+- Kubernetes destination namespace: `habit-tracker`.
+
+When Jenkins pushes a new image tag to `helm/values.yaml`, Argo CD detects the Git change and reconciles the Kubernetes deployment automatically.
+
+### 7. GitOps Rollback Verification
+
+Rollback was tested by changing the Helm image tag in GitHub from version `5` to version `4`.
+
+Argo CD detected the change and deployed version `4`.
+
+The configuration was then restored to version `5`, and Argo CD successfully restored the application deployment.
+
+This demonstrates Git-based rollback and recovery.
+
+## Accessing the Application
+
+For the local Minikube environment, forward the Kubernetes service port:
+
 ```bash
-mvn clean verify sonar:sonar \
-  -Dsonar.host.url=http://localhost:9000 \
-  -Dsonar.token=YOUR_GENERATED_TOKEN
+kubectl port-forward svc/habit-tracker 8080:8080 \
+  -n habit-tracker
 ```
-- `clean verify` compiles, runs tests, and generates the JaCoCo coverage report the `pom.xml` is already configured to produce.
-- `sonar:sonar` (from the `sonar-maven-plugin` already added to `pom.xml`) runs the actual analysis and uploads results to the server.
 
-### 3. Alternative: standalone `sonar-scanner` CLI
-If you'd rather not use the Maven plugin, install the [SonarScanner CLI](https://docs.sonarsource.com/sonarqube/latest/analyzing-source-code/scanners/sonarscanner/), then from the project root:
+Open the application dashboard:
+
+http://localhost:8080
+
+API endpoint:
+
 ```bash
-mvn clean verify        # still needed, to produce target/classes + jacoco.xml
-sonar-scanner -Dsonar.token=YOUR_GENERATED_TOKEN
+curl http://localhost:8080/api/habits
 ```
-This picks up settings from `sonar-project.properties`, already included in the project.
 
-### 4. Using SonarCloud instead of a local server
-Replace `-Dsonar.host.url` with SonarCloud's URL and add your organization key:
+## Jenkins, SonarQube and Argo CD Access
+
+When the respective services are running locally:
+
+| Service | URL |
+|---|---|
+| Jenkins | http://localhost:8081 |
+| SonarQube | http://localhost:9000 |
+| Argo CD | https://localhost:8082 |
+
+Argo CD can be accessed through:
+
 ```bash
-mvn clean verify sonar:sonar \
-  -Dsonar.host.url=https://sonarcloud.io \
-  -Dsonar.organization=YOUR_ORG_KEY \
-  -Dsonar.token=YOUR_SONARCLOUD_TOKEN
+kubectl port-forward svc/argocd-server \
+  -n argocd 8082:443
 ```
 
-### Where results show up
-After the scan finishes, open the SonarQube/SonarCloud dashboard for project key `habit-tracker` to see bugs, code smells, vulnerabilities, and test coverage (from JaCoCo).
+Use your configured credentials to log in. Never commit passwords, access tokens or Kubernetes secrets to GitHub.
 
-## Notes
-- Streaks (`currentStreak`, `longestStreak`) are recalculated automatically whenever a habit is marked/unmarked complete.
-- Because storage is in-memory, restarting the app clears all data. Swapping in a real database later just means replacing `HabitRepository` with a Spring Data JPA repository — the service/controller layers don't need to change.
+## Evidence and Screenshots
+
+Project implementation evidence is available in the `evidence/` directory.
+
+| Screenshot | Description |
+|---|---|
+| `jenkins-first-success.png` | Initial Jenkins pipeline success |
+| `jenkins-quality-gate-success.png` | Jenkins Quality Gate stage |
+| `sonarqube-quality-gate.png` | SonarQube Quality Gate result |
+| `dockerhub-images.png` | Published Docker Hub images |
+| `habit-tracker-kubernetes-dashboard.png` | Running application dashboard |
+| `kubernetes-pods-and-service.png` | Kubernetes pods and service |
+| `kubernetes-api-health-check.png` | Application API response |
+| `argocd-synced-healthy.png` | Argo CD Synced and Healthy |
+| `gitops-automatic-deployment.png` | Automatic GitOps deployment |
+| `kubernetes-rollout-success.png` | Successful Kubernetes rollout |
+| `gitops-rollback-success.png` | GitOps rollback to version 4 |
+| `final-deployment-restored-v5.png` | Final version 5 restoration |
+
+## Important Notes
+
+- This project uses Minikube for local Kubernetes deployment.
+- Docker Desktop must be running for the local Docker-based environment.
+- The Habit Tracker application currently uses in-memory storage.
+- Jenkins credentials and tokens are stored securely in Jenkins Credentials.
+- Docker Hub images are versioned using Jenkins build numbers.
+- Argo CD handles Kubernetes deployment synchronization through GitOps.
+- The project does not require AWS infrastructure for its current local implementation.
+
+## Author
+
+**Mahalty Hasan**
+
+GitHub: https://github.com/Mahalty-hasan
+
+Project: GUVI Project 05 – Java Application CI/CD Using Jenkins, Maven, SonarQube, Helm and Argo CDon't need to change.
