@@ -76,6 +76,43 @@ pipeline {
                 }
             }
         }
+
+        stage('Update Helm Image Tag') {
+            steps {
+                withCredentials([usernamePassword(
+                    credentialsId: 'github-credentials',
+                    usernameVariable: 'GIT_USERNAME',
+                    passwordVariable: 'GIT_TOKEN'
+                )]) {
+                    sh '''
+                        set -eu
+
+                        cat > "$WORKSPACE/.git-askpass" <<'EOF'
+#!/bin/sh
+case "$1" in
+    *Username*) printf '%s\\n' "$GIT_USERNAME" ;;
+    *Password*) printf '%s\\n' "$GIT_TOKEN" ;;
+esac
+EOF
+
+                        chmod 700 "$WORKSPACE/.git-askpass"
+                        export GIT_ASKPASS="$WORKSPACE/.git-askpass"
+                        export GIT_TERMINAL_PROMPT=0
+
+                        git config user.name "Jenkins"
+                        git config user.email "jenkins@localhost"
+
+                        sed -i "s/^  tag: .*/  tag: \\"${BUILD_NUMBER}\\"/" helm/values.yaml
+
+                        git add helm/values.yaml
+                        git commit -m "Update Habit Tracker image to ${BUILD_NUMBER}"
+                        git push origin HEAD:main
+
+                        rm -f "$WORKSPACE/.git-askpass"
+                    '''
+                }
+            }
+        }
     }
 
     post {
